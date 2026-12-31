@@ -1,4 +1,8 @@
+![Alexa Home Media](docs/branding/banner.png)
+
 # Alexa Home Media
+
+*Your media. Alexa's voice.*
 
 Play your **Home Assistant local media library** on Amazon Echo devices,
 by voice — built as a companion to
