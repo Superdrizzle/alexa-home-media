@@ -1,0 +1,120 @@
+play_by_name:
+  name: Play by name
+  description: Fuzzy-match a local track or playlist and play it on an Echo.
+  fields:
+    name:
+      name: Name
+      description: Track, artist + title, or playlist name.
+      required: true
+      example: "midnight drive"
+      selector:
+        text:
+    source:
+      name: Streaming source
+      description: "Optional, e.g. spotify or amazon music. Sends an Alexa custom command instead of playing a local file."
+      example: "spotify"
+      selector:
+        text:
+    entity_id:
+      name: Echo entity
+      description: The underlying alexa_media media_player entity.
+      selector:
+        entity:
+          domain: media_player
+    room:
+      name: Room
+      description: Room name instead of entity_id, e.g. kitchen.
+      example: "kitchen"
+      selector:
+        text:
+
+play_url:
+  name: Play URL
+  description: Play a public HTTPS MP3 on an Echo via SSML audio (48 kbps, 16/22.05/24 kHz, max 240s).
+  fields:
+    url:
+      name: URL
+      required: true
+      example: "https://example.com/clip.mp3"
+      selector:
+        text:
+    title:
+      name: Title
+      selector:
+        text:
+    entity_id:
+      name: Echo entity
+      selector:
+        entity:
+          domain: media_player
+    room:
+      name: Room
+      example: "kitchen"
+      selector:
+        text:
+
+announce:
+  name: Announce
+  description: Speak a message on an Echo through Alexa Media Player.
+  fields:
+    message:
+      name: Message
+      required: true
+      example: "Dinner is ready"
+      selector:
+        text:
+    announce:
+      name: Announcement chime
+      description: Use announce mode (chime) instead of plain TTS.
+      default: true
+      selector:
+        boolean:
+    entity_id:
+      name: Echo entity
+      selector:
+        entity:
+          domain: media_player
+    room:
+      name: Room
+      example: "kitchen"
+      selector:
+        text:
+
+voice_command:
+  name: Voice command
+  description: Parse a spoken-style command, e.g. "play midnight drive in the kitchen" or "pause in the bedroom".
+  fields:
+    text:
+      name: Command text
+      required: true
+      example: "play midnight drive in the kitchen"
+      selector:
+        text:
+    entity_id:
+      name: Echo entity
+      selector:
+        entity:
+          domain: media_player
+    room:
+      name: Default room
+      selector:
+        text:
+
+resolve_by_name:
+  name: Resolve by name (skill)
+  description: Return signed stream URL(s) for a track/playlist. Used by the Alexa skill Lambda; response only.
+  fields:
+    name:
+      name: Name
+      required: true
+      selector:
+        text:
+    room:
+      name: Room
+      selector:
+        text:
+
+refresh_index:
+  name: Refresh media index
+  description: Rescan the configured media folder.
+  fields: {}

@@ -1,0 +1,53 @@
+# Copy to <config>/custom_sentences/en/alexa_home_media.yaml and restart
+# Home Assistant (or reload Assist sentences). Requires the
+# alexa_home_media integration to be configured.
+language: "en"
+intents:
+  AlexaHomeMediaPlay:
+    data:
+      - sentences:
+          - "play {title} in the {room}"
+          - "play {title} in {room}"
+          - "play {title} on the {room} echo"
+          - "play {title}"
+  AlexaHomeMediaTransport:
+    data:
+      - sentences:
+          - "{action} in the {room}"
+          - "{action} in {room}"
+          - "{action} the music in the {room}"
+          - "{action}"
+  AlexaHomeMediaAnnounce:
+    data:
+      - sentences:
+          - "announce {message} in the {room}"
+          - "announce {message}"
+lists:
+  title:
+    wildcard: true
+  room:
+    wildcard: true
+  message:
+    wildcard: true
+  action:
+    values:
+      - in: "pause"
+        out: "pause"
+      - in: "stop"
+        out: "stop"
+      - in: "resume"
+        out: "resume"
+      - in: "next"
+        out: "next"
+      - in: "skip"
+        out: "next"
+      - in: "previous"
+        out: "previous"
+      - in: "volume up"
+        out: "volume_up"
+      - in: "louder"
+        out: "volume_up"
+      - in: "volume down"
+        out: "volume_down"
+      - in: "quieter"
+        out: "volume_down"
