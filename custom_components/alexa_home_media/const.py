@@ -2,7 +2,7 @@
 
 DOMAIN = "alexa_home_media"
 NAME = "Alexa Home Media"
-VERSION = "0.1.0"
+VERSION = "0.1.1"
 
 CONF_ENTITIES = "entities"
 CONF_MEDIA_FOLDER = "media_folder"

@@ -10,9 +10,25 @@ by voice — built as a companion to
 which keeps owning the Amazon login and the Echo entities. This
 integration never sees your Amazon credentials.
 
-> **Status: v0.1.0, not yet tested on a real Home Assistant / Echo.**
-> Unit tests cover the parser, index/search, signed tokens and skill
-> responses. First install is the real test — please report what breaks.
+> **Status: v0.1.1, not yet tested on a real Home Assistant / Echo.**
+> Unit tests cover the parser, index/search, signed tokens, skill
+> responses and the agent installer. First install is the real test —
+> please report what breaks.
+
+## Install in 3 taps
+
+1. [![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Superdrizzle&repository=alexa-home-media&category=integration)
+   Confirm adding the repository, then **Download**.
+2. **Restart** Home Assistant.
+3. [![Open your Home Assistant instance and start setting up a new integration.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=alexa_home_media)
+   Pick your Echos + media folder (defaults pre-filled).
+
+Prerequisites: Alexa Media Player working with Echo entities, and
+public HTTPS (Nabu Casa) for Echo audio fetching — see below.
+
+**AI agent installing this?** Read [AGENT_INSTALL.md](AGENT_INSTALL.md)
+— one stdlib script (`agent/install.py`), exact API calls, exit codes,
+and the complete list of human-only steps up front.
 
 ## What it does
 
@@ -149,7 +165,7 @@ data:
   uses AudioPlayer enqueue and doesn't have this problem.
 - Resume in the skill restarts the last title (no offset persistence
   yet).
-- Not tested on real hardware yet (v0.1.0).
+- Not tested on real hardware yet (v0.1.1).
 
 ## Development
 
