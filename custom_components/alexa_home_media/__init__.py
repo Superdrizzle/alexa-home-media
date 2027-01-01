@@ -1,8 +1,9 @@
 """Alexa Home Media: local media + voice control for Echo devices.
 
-Companion to Alexa Media Player (alexa_media), which owns the Amazon
-login and the Echo media_player entities. This integration adds the
-local library, browse/search, signed streaming and voice layer.
+Companion to the official Alexa Devices integration or Alexa Media
+Player (alexa_media), which owns the Amazon login and the Echo
+media_player entities. This integration adds the local library,
+browse/search, signed streaming and voice layer.
 """
 
 from __future__ import annotations
@@ -48,7 +49,6 @@ def _manager(hass: HomeAssistant) -> AlexaHomeMediaManager:
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     manager = AlexaHomeMediaManager(hass, entry)
-    await manager.async_refresh_index()
 
     domain_data = hass.data.setdefault(DOMAIN, {"managers": {}, "view_registered": False})
     domain_data["managers"][entry.entry_id] = manager
@@ -58,6 +58,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     async_register_intents(hass)
     _async_register_services(hass)
     entry.async_on_unload(entry.add_update_listener(_async_reload_entry))
+
+    # Never block startup on a full library scan (large CIFS/NFS libraries can
+    # take minutes). Load the last cached index if present; otherwise index in
+    # the background and refresh the cached copy.
+    if not await manager.async_load_cache():
+        manager.start_background_refresh()
+
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
 
@@ -69,7 +76,9 @@ async def _async_reload_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unloaded:
-        hass.data.get(DOMAIN, {}).get("managers", {}).pop(entry.entry_id, None)
+        manager = hass.data.get(DOMAIN, {}).get("managers", {}).pop(entry.entry_id, None)
+        if manager is not None:
+            await manager.async_stop()
     return unloaded
 
 

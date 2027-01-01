@@ -3,9 +3,10 @@
 Machine-readable install runbook for an AI agent. Goal: installed,
 configured, verified, with the human doing only the steps in §1.
 
-> **Honest status:** written against documented/source-derived APIs,
-> **not yet tested on a real Home Assistant / Echo**. Treat first run
-> as a test: read every response, stop on surprises, report them.
+> **Status:** config flow, services, Assist intents and official
+> **Alexa Devices** announce/command routing were validated on Home
+> Assistant 2026.12. HACS/Marketplace websocket calls remain
+> source-derived — read every response, stop on surprises, report them.
 
 ## 1. Human input (the complete list — ask once, up front)
 
@@ -14,9 +15,9 @@ configured, verified, with the human doing only the steps in §1.
    in the agent's secret store / env as `HA_TOKEN`; never in chat,
    never committed. Also `HA_URL` (e.g. `http://192.168.0.106:8123`
    from the LAN, or the Nabu Casa URL).
-2. **Alexa Media Player logged in** with Echo `media_player` entities
-   present (Amazon login is a human step; this integration never sees
-   Amazon credentials).
+2. **Official Alexa Devices or Alexa Media Player logged in** with Echo
+   `media_player` entities present (Amazon login is a human step; this
+   integration never sees Amazon credentials).
 3. **Public HTTPS for HA** (Nabu Casa remote access or reverse proxy)
    so Amazon's servers can fetch audio. Without it, install still
    works but Echo playback of local files will not.
@@ -44,9 +45,11 @@ error · `6` verification failed. Useful flags: `--media-folder`,
 (files already present), `--poll-seconds 300` (wait for the human tap).
 
 What it does: `GET /api/config` → websocket
-`config/entity_registry/list` (find `platform: alexa_media` Echos) →
-HACS/Marketplace add+download → restart + poll → REST config flow →
-verify wrapper entities + services.
+`config/entity_registry/list` (find `platform: alexa_devices` or
+`alexa_media` Echos) → HACS/Marketplace add+download → restart + poll →
+REST config flow → verify wrapper entities + services. Startup no longer
+waits for a full library scan; indexing runs in the background and is
+cached under `.storage/alexa_home_media/`.
 
 ## 3. Human 3-tap path (give these links verbatim)
 
@@ -74,7 +77,7 @@ wait `auth_ok`, then commands carry incrementing `id`.
 | Services | `GET /api/services` or ws `get_services` | ✅ official |
 | HACS info/list | ws `hacs/info`, `hacs/repositories/list` `{"categories":["integration"]}` | ⚠️ source-derived (HACS 2.0.5) |
 | HACS add custom repo | ws `{"type":"hacs/repositories/add","repository":"https://github.com/Superdrizzle/alexa-home-media","category":"integration"}` — ack unreliable, **re-list and find `full_name`** | ⚠️ source-derived |
-| HACS download | ws `{"type":"hacs/repository/download","repository":"<numeric id from list>","version":"v0.1.1"}` | ⚠️ source-derived |
+| HACS download | ws `{"type":"hacs/repository/download","repository":"<numeric id from list>","version":"v0.1.2"}` | ⚠️ source-derived |
 | Marketplace list/install (HA 2026.11+) | ws `marketplace/repositories/list`, `{"type":"marketplace/repository/install","repository":"<id>"}` | ⚠️ source-derived |
 | Marketplace add custom repo | UI only: Settings → Marketplace → Add from link. `marketplace/repositories/add` payload **unverified — do not send** | ❌ |
 | Restart | `POST /api/services/homeassistant/restart` `{}` then poll `GET /api/` | ✅ official action |
@@ -101,7 +104,7 @@ HACS first, then Marketplace, and fails closed to the links.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Superdrizzle/alexa-home-media/main/agent/install.sh | sh
-# or: sh install.sh v0.1.1 /config
+# or: sh install.sh v0.1.2 /config
 ```
 
 Downloads the release tarball, backs up any existing install, copies
@@ -112,10 +115,12 @@ Downloads the release tarball, backs up any existing install, copies
 ## 6. Decision tree (failures)
 
 - `401/403` → token wrong/not admin. Human: new admin token (§1.1). Stop.
-- No `alexa_media` entities → Alexa Media Player missing/not logged
-  in. Human step (§1.2). Stop; do not install around it.
-- No public HTTPS `external_url` → warn; install only with
-  `--allow-no-external`, playback will fail until Nabu Casa on.
+- No Echo entities from `alexa_devices` / `alexa_media` → neither
+  Alexa integration is set up/logged in. Human step (§1.2). Stop; do not
+  install around it.
+- No public HTTPS `external_url` → stop unless `--allow-no-external`;
+  playback will fail until public HTTPS is configured (Nabu Casa or a
+  reverse proxy).
 - `hacs/info` `unknown_command` → try `marketplace/info`; both fail →
   store not installed/loaded → §3 links, poll, re-run.
 - HACS add returns `{}` but repo absent on re-list → add failed
@@ -137,7 +142,9 @@ Downloads the release tarball, backs up any existing install, copies
    `POST /api/services/alexa_home_media/announce`
    `{"entity_id":"<wrapper>","message":"Alexa Home Media is installed."}`
 4. Report: HA version, Echo entities, wrapper entities, external
-   HTTPS ok?, exit code. Never report the token.
+   HTTPS ok?, exit code. Wrapper `index_ready` may be false briefly while
+   the background scan builds the cache; `refresh_index` waits for it.
+   Never report the token.
 
 ## Sources
 

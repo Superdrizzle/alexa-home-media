@@ -15,10 +15,11 @@ from homeassistant.components.media_player import (
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.event import async_track_state_change_event
 
-from .const import DOMAIN
+from .const import DOMAIN, SIGNAL_INDEX_UPDATED
 from .index import MediaItem
 from .manager import AlexaHomeMediaManager
 
@@ -58,11 +59,14 @@ class AlexaHomeMediaPlayer(MediaPlayerEntity):
         self._manager = manager
         self._underlying = underlying
         self._attr_unique_id = f"{manager.entry.entry_id}_{underlying}"
-        self._attr_name = f"{manager.room_for_entity(underlying)} Home Media"
+        # With has_entity_name=True HA prefixes the device name, so the
+        # entity name must be just "Home Media" (not "<room> Home Media").
+        self._attr_name = "Home Media"
+        room_name = manager.room_for_entity(underlying).strip().title()
         self._attr_device_info = {
             "identifiers": {(DOMAIN, underlying)},
-            "name": manager.room_for_entity(underlying),
-            "manufacturer": "Amazon (via Alexa Media Player)",
+            "name": room_name,
+            "manufacturer": "Amazon (via Alexa)",
             "model": "Echo",
         }
 
@@ -73,6 +77,15 @@ class AlexaHomeMediaPlayer(MediaPlayerEntity):
 
         self.async_on_remove(
             async_track_state_change_event(self.hass, [self._underlying], _state_changed)
+        )
+
+        @callback
+        def _index_updated(entry_id: str) -> None:
+            if entry_id == self._manager.entry.entry_id:
+                self.async_write_ha_state()
+
+        self.async_on_remove(
+            async_dispatcher_connect(self.hass, SIGNAL_INDEX_UPDATED, _index_updated)
         )
 
     # -- delegated state -----------------------------------------------------
@@ -136,6 +149,9 @@ class AlexaHomeMediaPlayer(MediaPlayerEntity):
             "underlying_entity": self._underlying,
             "room": self._manager.room_for_entity(self._underlying),
             "indexed_tracks": len(self._manager.index.items),
+            "index_ready": self._manager.index_ready,
+            "indexing": self._manager.indexing,
+            "index_error": self._manager.index_error,
         }
 
     # -- delegated control -----------------------------------------------------
@@ -281,9 +297,15 @@ class AlexaHomeMediaPlayer(MediaPlayerEntity):
 
     async def async_play_media(self, media_type: str, media_id: str, **kwargs) -> None:
         manager = self._manager
-        # Alexa Media Player native types pass straight through.
-        if media_type in {"custom", "announce", "tts"}:
-            await self._call("play_media", {"media_content_type": media_type, "media_content_id": media_id})
+        # Route Alexa-specific media types through the manager so they work
+        # with both Alexa Media Player and the official Alexa Devices integration.
+        if media_type == "custom":
+            await manager.async_custom_command(self._underlying, media_id)
+            return
+        if media_type in {"announce", "tts"}:
+            await manager.async_announce(
+                self._underlying, media_id, announce=media_type == "announce"
+            )
             return
         if media_id.startswith("track:"):
             item = manager.index.get(media_id.removeprefix("track:"))

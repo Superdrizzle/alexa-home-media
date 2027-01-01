@@ -3,14 +3,15 @@
 
 Reads HA_URL / HA_TOKEN from the environment (never hardcode a token).
 Drives Home Assistant + HACS/Marketplace over their APIs so a human only
-has to: create a long-lived token, have Alexa Media Player logged in,
-and have public HTTPS (Nabu Casa) if they want Echo audio fetching.
+has to: create a long-lived token, have Alexa Devices or Alexa Media
+Player logged in, and have public HTTPS (Nabu Casa / reverse proxy) if
+they want Echo audio fetching.
 
 Exit codes (stable, for agents):
   0  installed + verified (or --dry-run plan printed)
   2  usage / missing env
-  3  human prerequisite missing (no Alexa Media Player Echo entities,
-     no external HTTPS, token rejected)
+  3  human prerequisite missing (no Alexa Devices / Alexa Media Player
+     Echo entities, no external HTTPS, token rejected)
   4  store step needs a human tap (links printed; poll timed out)
   5  Home Assistant API error
   6  verification failed after install
@@ -40,7 +41,7 @@ REPO_OWNER = "Superdrizzle"
 REPO_NAME = "alexa-home-media"
 REPO_FULL = f"{REPO_OWNER}/{REPO_NAME}"
 REPO_URL = f"https://github.com/{REPO_FULL}"
-DEFAULT_VERSION = "v0.1.1"
+DEFAULT_VERSION = "v0.1.2"
 
 EXIT_OK = 0
 EXIT_USAGE = 2
@@ -96,12 +97,16 @@ def is_public_https_url(url: str | None) -> bool:
     return not (ip.is_private or ip.is_loopback or ip.is_link_local)
 
 
+ALEXA_PLATFORMS = {"alexa_media", "alexa_devices"}
+
+
 def filter_alexa_entities(registry_entries: list[dict]) -> list[str]:
-    """Echo media_players created by Alexa Media Player (platform alexa_media)."""
+    """Echo media_players from Alexa Devices or Alexa Media Player."""
     found = [
         e["entity_id"]
         for e in registry_entries
-        if e.get("domain") == "media_player" and e.get("platform") == "alexa_media"
+        if e.get("domain") == "media_player"
+        and e.get("platform") in ALEXA_PLATFORMS
     ]
     return sorted(found)
 
@@ -434,7 +439,7 @@ def run(args) -> tuple[int, dict]:
     if args.dry_run and not (ha_url and token):
         status.update(ok=True, dry_run=True, plan=[
             "GET /api/config (version, external_url)",
-            "ws config/entity_registry/list -> alexa_media Echo entities",
+            "ws config/entity_registry/list -> Alexa Devices/Media Echo entities",
             "ws hacs/repositories/add + hacs/repository/download "
             "(or marketplace/* on HA 2026.11+)",
             "POST /api/services/homeassistant/restart, poll /api/",
@@ -471,8 +476,9 @@ def run(args) -> tuple[int, dict]:
     status["echo_entities"] = echoes
     if not echoes:
         status["human_needed"] = (
-            "No Alexa Media Player Echo entities found. Human: install/log in "
-            "Alexa Media Player first, confirm media_player Echo entities exist."
+            "No Alexa Devices or Alexa Media Player Echo entities found. Human: "
+            "set up one of those integrations first, confirm media_player Echo "
+            "entities exist."
         )
         return EXIT_HUMAN, status
     status["steps"].append("echoes_found")
@@ -572,7 +578,7 @@ def main(argv=None):
     parser.add_argument("--ha-url", default="", help="default: $HA_URL")
     parser.add_argument("--media-folder", default="/media")
     parser.add_argument("--external-url", default="")
-    parser.add_argument("--entities", default="", help="comma list; default: all alexa_media Echos")
+    parser.add_argument("--entities", default="", help="comma list; default: all Alexa Echos")
     parser.add_argument("--room-names", default="", help="entity_id=room lines")
     parser.add_argument("--version", default=DEFAULT_VERSION,
                         help="HACS download version tag (blank = latest)")

@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import json
+import os
 import re
-from dataclasses import dataclass, field
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import asdict, dataclass, field
 from difflib import SequenceMatcher
 from pathlib import Path
 
@@ -48,7 +51,11 @@ def _title_from_filename(path: Path) -> tuple[str, str | None]:
 
 
 def _probe(path: Path, item: MediaItem) -> None:
-    """Fill duration/bitrate/sample-rate/tags via mutagen when available."""
+    """Fill size, duration/bitrate/sample-rate/tags via mutagen when available."""
+    try:
+        item.size = path.stat().st_size
+    except OSError:
+        pass
     try:
         import mutagen  # type: ignore
     except ImportError:
@@ -78,38 +85,125 @@ def _probe(path: Path, item: MediaItem) -> None:
 class MediaIndex:
     """Recursive scan of a media folder with fuzzy title search."""
 
+    CACHE_VERSION = 1
+    SCAN_WORKERS = 8
+
     def __init__(self, media_folder: str | Path) -> None:
         self.media_folder = Path(media_folder)
         self.items: list[MediaItem] = []
         self.playlists: list[Playlist] = []
         self._by_path: dict[str, MediaItem] = {}
 
-    def scan(self) -> "MediaIndex":
+    def scan(self, max_workers: int | None = None) -> "MediaIndex":
+        """Scan the folder.
+
+        Directory walking and playlist parsing happen on the calling thread;
+        mutagen tag probing is parallelised because a single SMB/CIFS media
+        share is dominated by per-file round-trip latency.
+        """
         self.items = []
         self.playlists = []
+        self._by_path = {}
         if not self.media_folder.is_dir():
-            self._by_path = {}
             return self
-        for path in sorted(self.media_folder.rglob("*")):
-            if not path.is_file() or path.name.startswith("."):
+        audio: list[tuple[Path, MediaItem]] = []
+        # Use os.scandir rather than Path.rglob: on SMB/CIFS shares each
+        # stat() is a network round trip, and readdir entries already carry
+        # the file type. File sizes and tag probes are done in parallel below.
+        pending = [self.media_folder]
+        while pending:
+            directory = pending.pop()
+            try:
+                with os.scandir(directory) as entries:
+                    entries = list(entries)
+            except OSError:
                 continue
-            relative = path.relative_to(self.media_folder).as_posix()
-            suffix = path.suffix.lower()
-            if suffix in AUDIO_EXTENSIONS:
-                title, artist = _title_from_filename(path)
-                item = MediaItem(
-                    relative_path=relative,
-                    title=title,
-                    artist=artist,
-                    album=path.parent.name if path.parent != self.media_folder else None,
-                    size=path.stat().st_size,
-                )
+            for entry in entries:
+                path = Path(entry.path)
+                try:
+                    if entry.is_dir(follow_symlinks=False):
+                        pending.append(path)
+                        continue
+                    if not entry.is_file(follow_symlinks=False):
+                        continue
+                except OSError:
+                    continue
+                if entry.name.startswith("."):
+                    continue
+                relative = path.relative_to(self.media_folder).as_posix()
+                suffix = path.suffix.lower()
+                if suffix in AUDIO_EXTENSIONS:
+                    title, artist = _title_from_filename(path)
+                    item = MediaItem(
+                        relative_path=relative,
+                        title=title,
+                        artist=artist,
+                        album=path.parent.name if path.parent != self.media_folder else None,
+                    )
+                    audio.append((path, item))
+                elif suffix in PLAYLIST_EXTENSIONS:
+                    self.playlists.append(self._read_playlist(path, relative))
+        audio.sort(key=lambda pair: pair[1].relative_path)
+        self.playlists.sort(key=lambda playlist: playlist.relative_path)
+        workers = self.SCAN_WORKERS if max_workers is None else max_workers
+        workers = max(1, min(workers, len(audio) or 1))
+        if workers == 1:
+            for path, item in audio:
                 _probe(path, item)
-                self.items.append(item)
-            elif suffix in PLAYLIST_EXTENSIONS:
-                self.playlists.append(self._read_playlist(path, relative))
+        else:
+            with ThreadPoolExecutor(max_workers=workers) as pool:
+                list(pool.map(lambda pair: _probe(pair[0], pair[1]), audio))
+        self.items = [item for _, item in audio]
         self._by_path = {item.relative_path: item for item in self.items}
         return self
+
+    # -- index cache ---------------------------------------------------------
+    def to_dict(self) -> dict:
+        return {
+            "version": self.CACHE_VERSION,
+            "media_folder": str(self.media_folder),
+            "items": [asdict(item) for item in self.items],
+            "playlists": [asdict(playlist) for playlist in self.playlists],
+        }
+
+    def load_dict(self, data: dict) -> bool:
+        """Load a cached index if it belongs to this media folder/version."""
+        if not isinstance(data, dict):
+            return False
+        if data.get("version") != self.CACHE_VERSION:
+            return False
+        if data.get("media_folder") != str(self.media_folder):
+            return False
+        try:
+            items = [MediaItem(**item) for item in data.get("items", [])]
+            playlists = [
+                Playlist(
+                    relative_path=p["relative_path"],
+                    title=p["title"],
+                    entries=list(p.get("entries", [])),
+                )
+                for p in data.get("playlists", [])
+            ]
+        except (KeyError, TypeError, ValueError):
+            return False
+        self.items = items
+        self.playlists = playlists
+        self._by_path = {item.relative_path: item for item in self.items}
+        return True
+
+    def save_cache(self, path: str | Path) -> None:
+        target = Path(path)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        tmp = target.with_name(target.name + ".tmp")
+        tmp.write_text(json.dumps(self.to_dict()), encoding="utf-8")
+        tmp.replace(target)
+
+    def load_cache(self, path: str | Path) -> bool:
+        try:
+            data = json.loads(Path(path).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return False
+        return self.load_dict(data)
 
     def _read_playlist(self, path: Path, relative: str) -> Playlist:
         entries: list[str] = []

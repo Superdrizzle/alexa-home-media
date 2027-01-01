@@ -1,4 +1,4 @@
-"""Config flow: pick existing alexa_media Echo entities + media folder."""
+"""Config flow: pick existing Alexa Devices/Media Echo entities + media folder."""
 
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ from homeassistant.helpers import selector
 
 from .audio import validate_external_base_url
 from .const import (
+    ALEXA_PLATFORMS,
     CONF_ENTITIES,
     CONF_EXTERNAL_BASE_URL,
     CONF_MEDIA_FOLDER,
@@ -25,21 +26,22 @@ from .const import (
 
 
 def _alexa_media_entities(hass) -> list[str]:
-    """media_player entities created by Alexa Media Player (platform alexa_media)."""
+    """media_player entities created by Alexa Media Player or Alexa Devices."""
     registry = er.async_get(hass)
     found = [
         entry.entity_id
         for entry in registry.entities.values()
-        if entry.domain == "media_player" and entry.platform == "alexa_media"
+        if entry.domain == "media_player" and entry.platform in ALEXA_PLATFORMS
     ]
     if found:
         return sorted(found)
-    # Fallback: any media_player whose object_id looks like an Echo, so the
-    # flow still works if the registry platform tag differs by AMP version.
+    # Fallback for unusual registry setups: any media_player whose object_id
+    # looks like an Echo, excluding our own wrapper entities.
     return sorted(
         state.entity_id
         for state in hass.states.async_all("media_player")
-        if "echo" in state.entity_id or "alexa" in state.entity_id
+        if "echo" in state.entity_id
+        and not state.entity_id.endswith("_home_media")
     )
 
 

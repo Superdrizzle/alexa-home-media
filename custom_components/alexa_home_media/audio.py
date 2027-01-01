@@ -7,8 +7,8 @@ The routes that actually work, in order of preference:
    (long-form, any duration) -- handled by the skill in /skill.
 2. SSML <audio> inside a TTS announcement, fetched by Amazon's servers:
    public HTTPS, MP3 only, 48 kbps, 16/22.05/24 kHz, <= 240 seconds.
-3. Alexa custom command ("play X on Spotify") via Alexa Media Player,
-   for streaming services -- never for local files.
+3. Alexa custom command ("play X on Spotify") via Alexa Devices or
+   Alexa Media Player, for streaming services -- never for local files.
 """
 
 from __future__ import annotations

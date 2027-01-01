@@ -1,11 +1,11 @@
 #!/bin/sh
 # Alexa Home Media — shell install for agents with SSH/terminal on the HA host.
 # Usage:  sh install.sh [version] [config_dir]
-#   version    release tag, default v0.1.1 (use "main" for latest code)
+#   version    release tag, default v0.1.2 (use "main" for latest code)
 #   config_dir HA config dir, default /config
 set -eu
 
-VERSION="${1:-v0.1.1}"
+VERSION="${1:-v0.1.2}"
 CONFIG_DIR="${2:-/config}"
 REPO="Superdrizzle/alexa-home-media"
 TMP="$(mktemp -d)"

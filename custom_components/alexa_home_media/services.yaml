@@ -17,13 +17,13 @@ play_by_name:
         text:
     entity_id:
       name: Echo entity
-      description: The underlying alexa_media media_player entity.
+      description: The underlying Alexa Devices or Alexa Media Player media_player entity (or a wrapper).
       selector:
         entity:
           domain: media_player
     room:
       name: Room
-      description: Room name instead of entity_id, e.g. kitchen.
+      description: Room name from the integration options instead of entity_id, e.g. kitchen.
       example: "kitchen"
       selector:
         text:
@@ -55,7 +55,7 @@ play_url:
 
 announce:
   name: Announce
-  description: Speak a message on an Echo through Alexa Media Player.
+  description: Speak a message on an Echo through Alexa Devices or Alexa Media Player.
   fields:
     message:
       name: Message
@@ -116,5 +116,5 @@ resolve_by_name:
 
 refresh_index:
   name: Refresh media index
-  description: Rescan the configured media folder.
+  description: Rescan the configured media folder now (waits if a background scan is already running).
   fields: {}

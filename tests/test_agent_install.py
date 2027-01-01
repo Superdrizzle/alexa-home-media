@@ -43,9 +43,11 @@ class PureFunctions(unittest.TestCase):
              "platform": "alexa_media"},
             {"entity_id": "media_player.tv", "domain": "media_player",
              "platform": "cast"},
+            {"entity_id": "media_player.office_echo", "domain": "media_player",
+             "platform": "alexa_devices"},
         ]
         self.assertEqual(install.filter_alexa_entities(registry),
-                         ["media_player.kitchen_echo"])
+                         ["media_player.kitchen_echo", "media_player.office_echo"])
         self.assertEqual(install.filter_wrapper_entities(registry),
                          ["media_player.kitchen_home_media"])
 
@@ -63,9 +65,10 @@ class PureFunctions(unittest.TestCase):
         self.assertEqual(install.hacs_add_payload()["type"],
                          "hacs/repositories/add")
         self.assertEqual(
-            install.hacs_download_payload(42, "v0.1.1"),
+            install.hacs_download_payload(42, "v0.1.2"),
             {"type": "hacs/repository/download", "repository": "42",
-             "version": "v0.1.1"})
+             "version": "v0.1.2"})
+        self.assertEqual(install.DEFAULT_VERSION, "v0.1.2")
         self.assertEqual(install.marketplace_install_payload(42)["type"],
                          "marketplace/repository/install")
         # Unverified command must never be sent.
@@ -123,7 +126,7 @@ class MockedClient(unittest.TestCase):
         import argparse
         args = argparse.Namespace(
             ha_url="", media_folder="/media", external_url="", entities="",
-            room_names="", version="v0.1.1", dry_run=True, skip_store=False,
+            room_names="", version="v0.1.2", dry_run=True, skip_store=False,
             no_restart=False, allow_no_external=False, test_announce=False,
             wait_seconds=1, poll_seconds=0)
         import os
